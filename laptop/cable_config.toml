@@ -1,0 +1,25 @@
+# Settings for laptop/cable_server.py (the ESP32-CAM cable link). Numbers are proposed starting
+# values: the link rate that works depends on the adapter's USB-serial chip, the jumpers and the cable.
+
+[serial]
+# "auto" = the first USB-serial adapter (FTDI first, then CH340, CP210x, PL2303). This project's MB adapter
+# is FTDI-type (USB VID 0403, PID 6001): "USB Serial Port (COM6)" in Device Manager > Ports. Or name the
+# port, e.g. "COM6". For the emulator: "socket://127.0.0.1:7777".
+port = "auto"
+# The board's rate at every boot. Must match LINK_BOOT_BAUD in firmware/cable_link/cable_link.ino.
+boot_baud = 115200
+# Faster rates to try once the board answers, fastest first. The first that passes the server's test
+# (pings plus a full status frame, no damage) is kept; the board falls back by itself if a rate does not
+# work. Each must be in the sketch's LINK_BAUDS. Measured 2026-11-30 with this adapter (FTDI-type, COM6):
+# 2000000 damaged about a third of the board's frames and failed the test every time; 1500000 carried
+# 640x480 video at 12-13 fps with about 0.1 % damaged frames. So 2000000 is left out (add it back to retry).
+try_bauds = [1500000, 921600, 460800]
+
+[http]
+# The page listens on this PC only.
+host = "127.0.0.1"
+port = 8000
+
+[video]
+# Frame-rate cap the server asks for when video starts (0 = as fast as the link allows).
+fps_cap = 0

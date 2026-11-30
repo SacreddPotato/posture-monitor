@@ -1,0 +1,7 @@
+{
+  "files.associations": {
+    "*.ino": "cpp"
+  },
+  "editor.formatOnSave": false,
+  "terminal.integrated.defaultProfile.windows": "PowerShell"
+}

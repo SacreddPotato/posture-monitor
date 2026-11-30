@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Posture monitor: cable link</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --card: #ffffff; --ink: #1b1f24; --muted: #5f6b7a; --line: #dde1e6;
+    --accent: #1f4fd1; --ok: #1e7f46; --warn: #a15c00; --bad: #b3261e; --chip: #eef1f5;
+    --lcd-bg: #1f4fd1; --lcd-ink: #eef3ff; --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111418; --card: #1a1f25; --ink: #e6e9ed; --muted: #9aa5b1; --line: #2b323a;
+      --accent: #7aa2ff; --ok: #4cc07f; --warn: #e0a548; --bad: #ff7b72; --chip: #232a32;
+      --lcd-bg: #2449b8;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, "Segoe UI", sans-serif; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; padding: .8rem 1.2rem;
+           background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 2; }
+  header h1 { font-size: 1.05rem; margin: 0; font-weight: 650; }
+  header .sub { color: var(--muted); font-size: .85rem; }
+  .pill { display: inline-flex; align-items: center; gap: .45rem; padding: .25rem .7rem; border-radius: 999px;
+          background: var(--chip); font-size: .85rem; font-weight: 600; }
+  .dot { width: .6rem; height: .6rem; border-radius: 50%; background: var(--muted); }
+  .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.bad { background: var(--bad); }
+  main { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 1rem; padding: 1rem 1.2rem;
+         max-width: 1400px; margin: 0 auto; }
+  .col { display: grid; gap: 1rem; align-content: start; }
+  .wide { grid-column: 1 / -1; }
+  .row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: .9rem 1rem; }
+  section h2 { margin: 0 0 .6rem; font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .video { position: relative; width: 100%; aspect-ratio: 4 / 3; background: #0d0f12; border-radius: 8px; overflow: hidden;
+           display: grid; place-items: center; }
+  .video img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .video .msg { position: absolute; color: #c9d1d9; font-size: .95rem; text-align: center; padding: 1rem; }
+  .stats { display: flex; flex-wrap: wrap; gap: .3rem .9rem; margin: .55rem 0 .3rem; font-size: .88rem; color: var(--muted); }
+  .stats b { color: var(--ink); font-weight: 600; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .5rem; margin-top: .45rem; }
+  .controls .label { color: var(--muted); font-size: .85rem; margin-right: .1rem; }
+  button { font: inherit; font-size: .9rem; padding: .35rem .75rem; border-radius: 7px; border: 1px solid var(--line);
+           background: var(--chip); color: var(--ink); cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.on { outline: 2px solid var(--accent); outline-offset: -2px; }
+  button:disabled { opacity: .45; cursor: default; }
+  .seg { display: inline-flex; }
+  .seg button { border-radius: 0; margin-left: -1px; }
+  .seg button:first-child { border-radius: 7px 0 0 7px; margin-left: 0; }
+  .seg button:last-child { border-radius: 0 7px 7px 0; }
+  input[type=text], input[type=number], select { font: inherit; font-size: .9rem; padding: .32rem .45rem; border-radius: 7px;
+           border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+  input.lcdin { font-family: var(--mono); width: 18ch; }
+  input[type=number] { width: 9ch; }
+  .big { font-size: 2.6rem; font-weight: 650; letter-spacing: -.01em; line-height: 1.1; }
+  .big small { font-size: 1.1rem; color: var(--muted); font-weight: 500; }
+  .muted { color: var(--muted); } .note { color: var(--muted); font-size: .82rem; margin: .45rem 0 0; }
+  .lcd { display: inline-block; background: var(--lcd-bg); color: var(--lcd-ink); padding: .45rem .7rem; border-radius: 6px;
+         white-space: pre; font: 1.2rem/1.35 var(--mono); }
+  .lcd.off { background: #555; color: #ddd; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: .15rem .8rem; margin: 0; font-size: .88rem; }
+  dt { color: var(--muted); } dd { margin: 0; font-variant-numeric: tabular-nums; word-break: break-word; }
+  .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+  #log { font: .8rem/1.4 var(--mono); height: 16rem; overflow: auto; background: var(--bg); border: 1px solid var(--line);
+         border-radius: 8px; padding: .5rem .6rem; white-space: pre-wrap; word-break: break-word; }
+  #log .server { color: var(--accent); } #log .console { color: var(--warn); } #log .t { color: var(--muted); }
+  .logbar { display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: center; margin-bottom: .45rem; font-size: .85rem; }
+  #toast { position: fixed; right: 1rem; bottom: 1rem; max-width: 26rem; background: var(--card); border: 1px solid var(--line);
+           border-left: 4px solid var(--accent); padding: .6rem .8rem; border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.18);
+           font-size: .9rem; opacity: 0; transform: translateY(8px); transition: .2s; pointer-events: none; }
+  #toast.show { opacity: 1; transform: none; } #toast.err { border-left-color: var(--bad); }
+  footer { color: var(--muted); font-size: .8rem; text-align: center; padding: 0 1rem 1.2rem; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } .row3 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Posture monitor: cable link</h1>
+    <div class="sub">ESP32-CAM over the MB adapter's USB cable (Wi-Fi only takes uploads)</div>
+  </div>
+  <span class="pill"><span class="dot" id="linkdot"></span><span id="linktext">Starting...</span></span>
+  <span class="pill" id="rttpill">round trip: -</span>
+</header>
+
+<main>
+  <div class="col">
+    <section>
+      <h2>Camera</h2>
+      <div class="video"><img id="cam" alt=""><div class="msg" id="cammsg">Video off.</div></div>
+      <div class="stats" id="vstats"></div>
+      <div class="controls">
+        <button class="primary" id="vbtn" type="button">Start video</button>
+        <span class="label">Size</span>
+        <span class="seg" id="sizes">
+          <button type="button" data-size="qvga">320×240</button><button type="button" data-size="cif">400×296</button><button type="button" data-size="hvga">480×320</button><button type="button" data-size="vga">640×480</button>
+        </span>
+      </div>
+      <div class="controls">
+        <span class="label">JPEG quality</span>
+        <span class="seg" id="quals">
+          <button type="button" data-q="10">10</button><button type="button" data-q="12">12</button><button type="button" data-q="15">15</button><button type="button" data-q="20">20</button><button type="button" data-q="25">25</button>
+        </span>
+        <span class="label">Frame-rate cap</span>
+        <span class="seg" id="caps">
+          <button type="button" data-fps="0">none</button><button type="button" data-fps="5">5</button><button type="button" data-fps="10">10</button><button type="button" data-fps="15">15</button>
+        </span>
+      </div>
+      <p class="note">The board sends video only while this page (or another viewer) shows it, and powers the camera down a few seconds after the last viewer leaves. A higher quality number gives smaller, rougher frames. Frame rate depends on the link rate and frame size: it is measured here, not guaranteed.</p>
+    </section>
+  </div>
+
+  <div class="col">
+    <section>
+      <h2>Distance (HC-SR04)</h2>
+      <div class="big" id="dist">-</div>
+      <div class="muted" id="distsub">&nbsp;</div>
+      <div class="controls">
+        <span class="label">Sensor</span>
+        <span class="seg" id="usmodes">
+          <button type="button" data-us="measure">Measure</button><button type="button" data-us="trigger">Trigger only</button><button type="button" data-us="off">Off</button>
+        </span>
+      </div>
+      <p class="note">Sensor-to-reflector gap (median of the valid readings from the last second), not the torso distance. Timeouts and out-of-range echoes never count as a distance.</p>
+    </section>
+
+    <section>
+      <h2>LCD</h2>
+      <div class="lcd off" id="lcd">
+                </div>
+      <div class="muted" id="lcdsub" style="font-size:.85rem;margin-top:.3rem">&nbsp;</div>
+      <form class="controls" id="lcdform" autocomplete="off">
+        <input class="lcdin" id="l1" type="text" maxlength="16" placeholder="line 1 (16)">
+        <input class="lcdin" id="l2" type="text" maxlength="16" placeholder="line 2 (16)">
+        <button class="primary" type="submit">Show</button>
+        <button type="button" id="lcdbeep">Show + beep</button>
+      </form>
+      <div class="controls">
+        <span class="label">Screen</span>
+        <span class="seg" id="screens">
+          <button type="button" data-screen="info">Link info</button><button type="button" data-screen="distance">Distance</button><button type="button" data-screen="camera">Camera</button><button type="button" data-screen="clear">Clear</button>
+        </span>
+      </div>
+    </section>
+
+    <section>
+      <h2>Buzzer</h2>
+      <div class="controls">
+        <button type="button" data-buzz="beep">Beep</button>
+        <button type="button" data-buzz="double">Double</button>
+        <button type="button" data-buzz="alert">Alert</button>
+        <button type="button" data-buzz="stop">Stop</button>
+      </div>
+      <form class="controls" id="buzzform">
+        <span class="label">Custom</span>
+        <input id="bms" type="number" min="20" max="500" value="150"> <span class="muted">ms ×</span>
+        <input id="bcount" type="number" min="1" max="5" value="1">
+        <button type="submit">Buzz</button>
+        <span class="muted" id="buzzstate"></span>
+      </form>
+      <p class="note">Every beep is short and ended by a timer on the board (20–500 ms, at most 5 in a row).</p>
+    </section>
+  </div>
+
+  <div class="row3 wide">
+    <section>
+      <h2>Board</h2>
+      <dl id="board"></dl>
+      <div class="controls"><button type="button" id="reboot">Reboot board</button></div>
+    </section>
+    <section>
+      <h2>Cable link</h2>
+      <dl id="link"></dl>
+      <div class="controls">
+        <button type="button" id="reneg">Try faster rates</button>
+        <select id="rate"></select><button type="button" id="setrate">Set rate</button>
+        <button type="button" id="reconnect">Reopen port</button>
+      </div>
+    </section>
+    <section>
+      <h2>Wi-Fi (uploads only)</h2>
+      <dl id="wifi"></dl>
+      <p class="note">Upload new firmware over Wi-Fi: in Arduino IDE, Sketch &gt; Export Compiled Binary, then in PowerShell in the project folder: <code>.\tools\ota-upload.ps1 cable_link</code>. The camera powers down during an upload.</p>
+    </section>
+  </div>
+
+  <section class="wide">
+    <h2>Log</h2>
+    <div class="logbar">
+      <label><input type="checkbox" id="fboard" checked> board</label>
+      <label><input type="checkbox" id="fserver" checked> server</label>
+      <label><input type="checkbox" id="fconsole" checked> console text</label>
+      <label><input type="checkbox" id="follow" checked> follow</label>
+      <button type="button" id="clearlog">Clear view</button>
+    </div>
+    <div id="log"></div>
+  </section>
+</main>
+<footer>Runs on this PC only (127.0.0.1); nothing is recorded. The camera picture exists only in memory while it is shown.</footer>
+<div id="toast"></div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+let state = null, videoWanted = false, logAfter = 0, logEntries = [];
+const STATE_TEXT = {
+  starting: ["Starting", "warn"], no_port: ["No adapter", "bad"], waiting: ["Waiting for the board", "warn"],
+  linked: ["Board found", "warn"], negotiating: ["Raising the link rate", "warn"], ready: ["Ready", "ok"],
+};
+
+function toast(msg, ok = true) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.className = "show" + (ok ? "" : " err");
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => { t.className = ok ? "" : "err"; }, 3500);
+}
+
+async function post(url, body) {
+  try {
+    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const j = await r.json();
+    toast(j.msg || (j.ok ? "Done." : "Failed."), !!j.ok);
+    return j;
+  } catch (e) {
+    toast("Server not reachable: is cable_server.py running?", false);
+    return { ok: false };
+  }
+}
+const cmd = (body) => post("/api/cmd", body);
+
+function fmtAge(s) { return s == null ? "-" : s < 1 ? "now" : `${s.toFixed(1)} s ago`; }
+function fmtUptime(ms) {
+  const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+  return h ? `${h} h ${m} min` : m ? `${m} min ${s % 60} s` : `${s} s`;
+}
+function kb(n) { return n == null ? "-" : n >= 1024 ? `${(n / 1024).toFixed(1)} KB` : `${n} B`; }
+function setDl(id, rows) {
+  const dl = $(id);
+  dl.replaceChildren();
+  for (const [k, v, cls] of rows) {
+    const dt = document.createElement("dt"); dt.textContent = k;
+    const dd = document.createElement("dd"); dd.textContent = v; if (cls) dd.className = cls;
+    dl.append(dt, dd);
+  }
+}
+function markSeg(id, attr, value) {
+  for (const b of $(id).querySelectorAll("button")) b.classList.toggle("on", b.dataset[attr] === String(value));
+}
+
+// ---- video ----
+function startVideo() {
+  videoWanted = true;
+  $("cam").src = "/stream.mjpg?t=" + Date.now();
+  $("vbtn").textContent = "Stop video";
+  $("vbtn").classList.remove("primary");
+  try { localStorage.setItem("video", "1"); } catch (e) {}
+}
+function stopVideo() {
+  videoWanted = false;
+  $("cam").removeAttribute("src");
+  $("vbtn").textContent = "Start video";
+  $("vbtn").classList.add("primary");
+  try { localStorage.setItem("video", "0"); } catch (e) {}
+}
+$("vbtn").onclick = () => (videoWanted ? stopVideo() : startVideo());
+$("cam").onerror = () => { if (videoWanted) setTimeout(() => { if (videoWanted) $("cam").src = "/stream.mjpg?t=" + Date.now(); }, 2000); };
+for (const b of $("sizes").querySelectorAll("button")) b.onclick = () => cmd({ cmd: "camera", size: b.dataset.size });
+for (const b of $("quals").querySelectorAll("button")) b.onclick = () => cmd({ cmd: "camera", q: Number(b.dataset.q) });
+for (const b of $("caps").querySelectorAll("button")) b.onclick = () => cmd({ cmd: "stream", fps: Number(b.dataset.fps) });
+
+// ---- sensor, LCD, buzzer ----
+for (const b of $("usmodes").querySelectorAll("button")) b.onclick = () => cmd({ cmd: "us", mode: b.dataset.us });
+for (const b of $("screens").querySelectorAll("button")) b.onclick = () => cmd({ cmd: "screen", mode: b.dataset.screen });
+$("lcdform").onsubmit = (e) => { e.preventDefault(); cmd({ cmd: "lcd", l1: $("l1").value, l2: $("l2").value }); };
+$("lcdbeep").onclick = () => cmd({ cmd: "lcd", l1: $("l1").value, l2: $("l2").value, beep: 1 });
+for (const b of document.querySelectorAll("[data-buzz]")) b.onclick = () => cmd({ cmd: "buzz", pattern: b.dataset.buzz });
+$("buzzform").onsubmit = (e) => {
+  e.preventDefault();
+  cmd({ cmd: "buzz", pattern: "custom", ms: Number($("bms").value), count: Number($("bcount").value) });
+};
+$("reboot").onclick = () => { if (confirm("Reboot the ESP32-CAM? The link comes back by itself in a few seconds.")) cmd({ cmd: "reboot" }); };
+$("reneg").onclick = () => post("/api/link", { action: "renegotiate" });
+$("reconnect").onclick = () => post("/api/link", { action: "reconnect" });
+$("setrate").onclick = () => post("/api/link", { action: "baud", rate: Number($("rate").value) });
+
+// ---- rendering ----
+function render(s) {
+  state = s;
+  const srv = s.server, st = s.status || {}, hello = s.hello || {};
+  const [txt, cls] = STATE_TEXT[srv.state] || [srv.state, "warn"];
+  $("linkdot").className = "dot " + cls;
+  $("linktext").textContent = srv.state === "ready" || srv.state === "negotiating" || srv.state === "linked"
+    ? `${txt} · ${srv.port} · ${srv.baud.toLocaleString()} baud` : srv.port ? `${txt} · ${srv.port}` : txt;
+  if (st.ota_active && srv.state === "ready") { $("linkdot").className = "dot warn"; $("linktext").textContent = "Wi-Fi upload running on the board"; }
+  $("rttpill").textContent = "round trip: " + (srv.rtt_ms == null ? "-" : `${Math.round(srv.rtt_ms)} ms`);
+
+  // rate choices
+  const rates = [srv.boot_baud, ...srv.try_bauds].filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => a - b);
+  const sel = $("rate");
+  if (sel.options.length !== rates.length) {
+    sel.replaceChildren(...rates.map((r) => new Option(r.toLocaleString() + " baud", r)));
+  }
+
+  // video. A stream that simply ends (server restarted, port reopened) fires no error on the <img>:
+  // if the server sees no viewer for 3 s while this page wants video, reopen the stream.
+  if (videoWanted && srv.state === "ready" && srv.viewers === 0) {
+    render.noViewerSince = render.noViewerSince || Date.now();
+    if (Date.now() - render.noViewerSince > 3000) { render.noViewerSince = 0; $("cam").src = "/stream.mjpg?t=" + Date.now(); }
+  } else {
+    render.noViewerSince = 0;
+  }
+  const cam = st.camera || {}, v = s.video;
+  const camMsg = $("cammsg");
+  if (!videoWanted) camMsg.textContent = "Video off.";
+  else if (srv.state !== "ready") camMsg.textContent = "Waiting for the link...";
+  else if (cam.ok === false) camMsg.textContent = `Camera not initialised (error ${cam.error}). With the power off, check the camera ribbon.`;
+  else if (!v || v.age_s > 3) camMsg.textContent = "Waiting for frames...";
+  else camMsg.textContent = "";
+  camMsg.style.display = camMsg.textContent ? "" : "none";
+  const vs = $("vstats");
+  vs.replaceChildren();
+  const add = (label, value) => { const sp = document.createElement("span"); sp.append(label + " "); const b = document.createElement("b"); b.textContent = value; sp.append(b); vs.append(sp); };
+  if (v) {
+    add("received", `${srv.rates.video_fps.toFixed(1)} fps`);
+    add("", `${srv.rates.video_kbit_s.toFixed(0)} kbit/s`);
+    add("frame", `${v.width}×${v.height}, ${kb(v.bytes)}`);
+    add("waited on board", `${v.board_wait_ms} ms`);
+    add("on the wire", `~${Math.round(v.transfer_ms)} ms`);
+    add("last frame", fmtAge(v.age_s));
+  } else {
+    add("frames", "none yet");
+  }
+  if (cam.ok) add("camera", `${cam.power}, q${cam.quality}, capture wait ${cam.capture_ms} ms`);
+  markSeg("sizes", "size", cam.frame_size);
+  markSeg("quals", "q", cam.quality);
+  markSeg("caps", "fps", cam.fps_cap);
+
+  // distance
+  const sen = s.sensor, us = st.ultrasonic || {};
+  const stale = s.sensor_age_s == null || s.sensor_age_s > 2;
+  if (us.mode && us.mode !== "measure") {
+    $("dist").innerHTML = `<small>${us.mode === "off" ? "sensor off" : "trigger only (not timed)"}</small>`;
+    $("distsub").textContent = " ";
+  } else if (!sen || stale) {
+    $("dist").innerHTML = "<small>no data</small>";
+    $("distsub").textContent = srv.state === "ready" ? "No SENSOR frames from the board." : " ";
+  } else if (sen.median_cm == null) {
+    $("dist").innerHTML = '<small class="warn">unavailable</small>';
+    $("distsub").textContent = `valid ${sen.window_valid} of ${sen.window_count} · last: ${sen.outcome}`;
+  } else {
+    $("dist").innerHTML = `${Number(sen.median_cm).toFixed(1)} <small>cm</small>`;
+    $("distsub").textContent = `valid ${sen.window_valid} of ${sen.window_count} · last: ${sen.outcome}` + (sen.echo_us ? ` (${sen.echo_us} µs)` : "");
+  }
+  markSeg("usmodes", "us", us.mode === "trigger_only" ? "trigger" : us.mode);
+
+  // LCD
+  const lcd = st.lcd || {};
+  const pad = (t) => (t || "").padEnd(16, " ").slice(0, 16);
+  $("lcd").textContent = pad(lcd.row1) + "\n" + pad(lcd.row2);
+  $("lcd").className = "lcd" + (lcd.ok ? "" : " off");
+  $("lcdsub").textContent = lcd.ok === undefined ? " "
+    : lcd.ok ? `PCF8574 at ${lcd.addr} · screen: ${lcd.screen} · I²C ok ${lcd.i2c_ok}, failed ${lcd.i2c_failed}`
+    : `LCD not answering (${lcd.addr ? "found at " + lcd.addr : "no backpack found"}; last I²C error: ${lcd.i2c_last_error})`;
+  markSeg("screens", "screen", lcd.screen === "text" ? "" : lcd.screen);
+  const bz = st.buzzer || {};
+  $("buzzstate").textContent = bz.state ? `${bz.state}${bz.state !== "idle" ? `, ${bz.pulses_left} left` : ""} · ${bz.beeps_total} beeps since boot` : "";
+
+  // board
+  const heap = st.heap || {};
+  setDl("board", [
+    ["Sketch", hello.sketch ? `${hello.sketch} (${hello.build})` : "-"],
+    ["Uptime", st.uptime_ms != null ? fmtUptime(st.uptime_ms) : "-"],
+    ["Last reset", st.reset_reason || hello.reset_reason || "-", (st.reset_reason === "BROWNOUT" || st.reset_reason === "PANIC") ? "bad" : ""],
+    ["Previous boot ended in", st.previous_step || "-"],
+    ["Brownouts in a row", st.brownout_streak != null ? String(st.brownout_streak) : "-", st.brownout_streak ? "bad" : ""],
+    ["Running from", st.running_partition || hello.partition || "-"],
+    ["Camera", cam.ok == null ? "-" : cam.ok ? `OV2640 (PID ${cam.sensor_pid}), ${cam.power}, ${cam.width}×${cam.height}` : `failed (${cam.error})`, cam.ok === false ? "bad" : ""],
+    ["Free RAM", heap.internal_free != null ? `${kb(heap.internal_free)} internal, ${kb(heap.psram_free)} PSRAM` : "-"],
+    ["Status received", fmtAge(s.status_age_s)],
+  ]);
+
+  // link
+  const c = srv.counters, bl = st.link || {};
+  setDl("link", [
+    ["State", txt, cls],
+    ["Port", srv.port || `${srv.config_port} (not open)`],
+    ["Rate", `${srv.baud.toLocaleString()} baud` + (srv.failed_bauds.length ? ` (did not work: ${srv.failed_bauds.map((r) => r.toLocaleString()).join(", ")})` : "")],
+    ["Received", `${srv.rates.rx_kbit_s.toFixed(0)} kbit/s, ${srv.rates.frames_s.toFixed(1)} frames/s`],
+    ["Laptop-side errors", `CRC ${c.crc_errors}, header ${c.header_errors}, lost ${c.lost_frames}, noise ${c.noise_bytes} B`, (c.crc_errors || c.lost_frames) ? "warn" : ""],
+    ["Board-side errors", bl.rx_frames != null ? `CRC ${bl.rx_crc_errors}, header ${bl.rx_header_errors}, overflow ${bl.rx_overflows}, framing ${bl.rx_framing_errors}, dropped ${bl.tx_dropped}` : "-",
+      (bl.rx_crc_errors || bl.rx_overflows || bl.tx_dropped) ? "warn" : ""],
+    ["Link drops", `laptop ${c.link_losses}, board: up ${bl.link_ups ?? "-"} times, rate fallbacks ${bl.baud_fallbacks ?? "-"}`],
+    ["Viewers", String(srv.viewers)],
+  ]);
+
+  // wifi
+  const w = st.wifi || {};
+  setDl("wifi", [
+    ["State", w.state ? (w.state === "waiting" ? `${w.fail}, retrying later` : w.state) : "-", w.state === "up" ? "ok" : "warn"],
+    ["Address", w.ip ? `${w.ip} (${w.ota_host}.local)` : "-"],
+    ["Signal", w.rssi_dbm != null ? `${w.rssi_dbm} dBm` : "-"],
+    ["Uploads", w.ota_ready ? "ready" : "not ready", w.ota_ready ? "ok" : ""],
+    ["Upload running", st.ota_active ? "yes" : "no", st.ota_active ? "warn" : ""],
+  ]);
+}
+
+async function poll() {
+  try {
+    const r = await fetch("/api/state", { cache: "no-store" });
+    render(await r.json());
+  } catch (e) {
+    $("linkdot").className = "dot bad";
+    $("linktext").textContent = "Server not reachable";
+  }
+  setTimeout(poll, 500);
+}
+
+// ---- log ----
+function renderLog() {
+  const box = $("log"), show = { board: $("fboard").checked, server: $("fserver").checked, console: $("fconsole").checked };
+  const frag = document.createDocumentFragment();
+  for (const e of logEntries) {
+    if (!show[e.src]) continue;
+    const line = document.createElement("div");
+    line.className = e.src;
+    const t = document.createElement("span");
+    t.className = "t";
+    t.textContent = new Date(e.t * 1000).toLocaleTimeString() + " " + e.src.padEnd(7) + " ";
+    line.append(t, e.text);
+    frag.append(line);
+  }
+  box.replaceChildren(frag);
+  if ($("follow").checked) box.scrollTop = box.scrollHeight;
+}
+async function pollLog() {
+  try {
+    const r = await fetch("/api/log?after=" + logAfter, { cache: "no-store" });
+    const j = await r.json();
+    if (j.lines.length) {
+      logEntries.push(...j.lines);
+      if (logEntries.length > 1500) logEntries = logEntries.slice(-1500);
+      logAfter = j.last;
+      renderLog();
+    } else if (j.last < logAfter) {
+      logAfter = 0;  // the server restarted
+    }
+  } catch (e) {}
+  setTimeout(pollLog, 1000);
+}
+for (const id of ["fboard", "fserver", "fconsole"]) $(id).onchange = renderLog;
+$("clearlog").onclick = () => { logEntries = []; renderLog(); };
+
+let wantVideo = true;
+try { wantVideo = localStorage.getItem("video") !== "0"; } catch (e) {}
+if (wantVideo) startVideo(); else stopVideo();
+poll();
+pollLog();
+</script>
+</body>
+</html>

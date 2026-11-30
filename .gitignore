@@ -1,0 +1,14 @@
+# Arduino IDE sketches: private Wi-Fi/OTA settings and exported binaries
+secrets.h
+firmware/**/build/
+
+# Retired PlatformIO setup (superseded/platformio/) and its generated files
+secrets.ini
+.pio/
+.vscode/c_cpp_properties.json
+.vscode/launch.json
+.vscode/ipch
+.superseded
+
+# Python caches (laptop/)
+__pycache__/

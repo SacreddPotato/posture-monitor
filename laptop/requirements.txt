@@ -1,0 +1,4 @@
+# laptop/cable_server.py (Python 3.12+): only pyserial beyond the standard library.
+pyserial>=3.5
+# board_emulator.py (tests without the board) also uses Pillow for its test frames, if installed:
+# Pillow
