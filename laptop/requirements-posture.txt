@@ -1,0 +1,7 @@
+# laptop/posture_monitor.py, installed into the project's virtual environment laptop/.venv (Python 3.12+;
+# this PC has 3.13, and MediaPipe 1.2.3's Windows wheel runs on it). MediaPipe pulls in NumPy,
+# opencv-contrib-python and matplotlib. Keep them out of the global Python, which already has opencv-python:
+# two OpenCV packages in one environment overwrite each other's cv2 files.
+#   py -m venv laptop\.venv
+#   laptop\.venv\Scripts\python.exe -m pip install -r laptop\requirements-posture.txt
+mediapipe==1.2.3

@@ -1,0 +1,103 @@
+# Settings for laptop/posture_monitor.py (pose landmarks + HC-SR04 -> LCD and buzzer).
+#
+# EVERY NUMBER BELOW IS A PROPOSED STARTING VALUE THAT REQUIRES CALIBRATION with the real camera
+# position, chair, desk and person. None of them has been validated. The angles are 2D posture proxies
+# measured in the camera image (ear-shoulder and shoulder-hip lines against the image vertical), not
+# spinal, vertebral or medical measurements. The HC-SR04 reading is the sensor-to-reflector gap.
+# Unknown keys are refused at start, so a typo cannot pass silently.
+
+[cable_server]
+# laptop/cable_server.py must be running: it owns the COM port, this program uses its HTTP API.
+url = "http://127.0.0.1:8000"
+
+[page]
+# This program's own page (annotated video, angles, distance, calibration): http://127.0.0.1:<port>/
+port = 8001
+
+[model]
+# MediaPipe Pose Landmarker model (Tasks API), relative to the project folder. laptop/get_pose_model.py
+# downloads it: lite (faster, less accurate), full (default), heavy (slower, more accurate).
+path = "models/pose_landmarker_full.task"
+min_detection_confidence = 0.5
+min_presence_confidence = 0.5
+min_tracking_confidence = 0.5
+
+[quality]
+# A frame only counts when the chosen side's ear, shoulder and hip all reach this visibility (0-1).
+min_visibility = 0.5
+# Horizontal distance between the two shoulders divided by the torso length. Near 0 in a true side
+# view, about 0.7-1 when facing the camera; above this the frame is "not a side view".
+max_shoulder_spread = 0.5
+# Shoulder-hip length as a fraction of the image height; below this the person is too far away.
+min_torso_frac = 0.12
+# The nose must be ahead of the ear by this fraction of the torso length to set the facing direction.
+min_facing_frac = 0.1
+# The other side's visibility must lead by this much before the measured side changes.
+side_switch_margin = 0.1
+# Hip hidden (desk, armrest, frame edge) but ear and shoulder clear: judge the neck alone and report the
+# trunk as unknown ("Neck good" on the LCD). false = no judgement at all without the hip.
+neck_only_fallback = true
+# Once seen, the hip counts as visible down to min_visibility - hip_hysteresis, so a hip near the
+# threshold does not switch between full and neck-only mode every frame.
+hip_hysteresis = 0.1
+# Approximate shoulder-hip / ear-shoulder length. Only used while the hip is hidden, to estimate the torso
+# length that the side-view, size and facing checks above are scaled by.
+torso_per_neck = 2.5
+# No new camera frame for this long = video unavailable (posture unknown).
+frame_stale_s = 1.5
+# HC-SR04 data older than this = distance unavailable.
+sensor_stale_s = 1.0
+# Gaps in usable data shorter than this keep the current state; longer gaps give "unknown".
+unknown_grace_s = 1.0
+
+[smoothing]
+# Time constant (s) of the exponential smoothing applied to both angles.
+tau_s = 0.6
+
+[posture]
+# Limits before calibration: forward inclination from vertical, in degrees.
+neck_limit_deg = 25.0
+trunk_limit_deg = 15.0
+# After calibration (page: Calibrate): limit = the person's neutral angle + margin.
+neck_margin_deg = 12.0
+trunk_margin_deg = 10.0
+# Once over its limit, an angle counts as over until it drops below limit - hysteresis.
+hysteresis_deg = 3.0
+# Bad posture must last this long before the alert; good posture this long to end it.
+bad_after_s = 5.0
+good_after_s = 2.0
+# Calibration: sit upright and side-on for this long; it needs this many usable frames. With fewer by
+# then (slow video, unclear frames) it keeps collecting up to calibration_max_s before it gives up.
+# Neck-only frames calibrate the neck; the trunk needs that many frames with the hip visible.
+calibration_s = 5.0
+calibration_min_samples = 15
+calibration_max_s = 10.0
+
+[distance]
+# Too close when the gap is below this (40 at first; set to 25 by the user on 2026-12-01).
+too_close_cm = 25
+# gap = sensor reading - offset_cm. 0 = measured from the sensor face. Example: sensor 5 cm behind the
+# desk edge and the limit meant from that edge -> 5.
+offset_cm = 0.0
+# Once too close, it stays too close until the gap exceeds too_close_cm + hysteresis_cm.
+hysteresis_cm = 3.0
+# Too close must last this long before the alert, and be over this long to end it.
+close_after_s = 3.0
+clear_after_s = 2.0
+
+[alerts]
+# Buzzer alerts and LCD text at start (both can be switched on the page while it runs).
+buzzer = true
+lcd = true
+# Buzzer patterns: firmware presets beep (1 x 150 ms), double (2 x 100 ms), alert (3 x 250 ms), or
+# custom:<ms>:<count> within the firmware's limits (20-500 ms, 1-5 beeps). Every beep is ended by the
+# board's own timer.
+posture_pattern = "double"
+distance_pattern = "custom:60:3"
+# Beep again every repeat_s while an alert lasts (0 = once per alert); never two patterns closer
+# together than min_gap_s.
+repeat_s = 30.0
+min_gap_s = 3.0
+# At most one LCD update per lcd_min_interval_s; two alerts take turns on the LCD every lcd_page_s.
+lcd_min_interval_s = 1.0
+lcd_page_s = 3.0

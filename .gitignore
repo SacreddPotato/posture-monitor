@@ -11,4 +11,8 @@ secrets.ini
 .superseded/
 # Python caches (laptop/)
 __pycache__/
+# Posture monitor (laptop/): virtual environment, downloaded pose model, personal calibration
+laptop/.venv/
+models/*.task
+laptop/posture_calibration.json
 superseded/
